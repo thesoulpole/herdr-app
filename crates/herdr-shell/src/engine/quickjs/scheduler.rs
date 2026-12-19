@@ -2431,7 +2431,8 @@ mod tests {
                 ctx.eval::<(), _>("globalThis.__fill = []; globalThis.__ran_after_null = false;")
             })
             .expect("init");
-        for i in 0..250 {
+        let max_chunks = (crate::engine::quickjs::sandbox::memory_limit_bytes() >> 20) + 16;
+        for i in 0..max_chunks {
             if runtime.memory_share() >= 0.91 {
                 break;
             }
@@ -2474,18 +2475,19 @@ mod tests {
         let window = cx.add_window(|_, _| Empty);
         let mut context = VisualTestContext::from_window(*window.deref(), cx);
 
+        let oom_chunks = (crate::engine::quickjs::sandbox::memory_limit_bytes() >> 20) + 64;
         context.update(|window, cx| {
             let (_guard, _) = scope::enter_runtime(&runtime, window, cx, ScopePhase::Task, None);
             runtime
                 .with_js(|ctx| {
-                    ctx.eval::<(), _>(
+                    ctx.eval::<(), _>(format!(
                         "globalThis.__ran_after_oom = false;\n\
-                         __spawn(async () => {\n\
+                         __spawn(async () => {{\n\
                            const kept = [];\n\
-                           for (let i = 0; i < 300; i++) kept.push(`${i}-`.padEnd(1 << 20, 'x'));\n\
-                         });\n\
-                         Promise.resolve().then(() => { globalThis.__ran_after_oom = true; });",
-                    )
+                           for (let i = 0; i < {oom_chunks}; i++) kept.push(`${{i}}-`.padEnd(1 << 20, 'x'));\n\
+                         }});\n\
+                         Promise.resolve().then(() => {{ globalThis.__ran_after_oom = true; }});"
+                    ))
                 })
                 .expect("queue oom job");
             drain_runtime_jobs(&runtime, window, cx);
@@ -2511,18 +2513,19 @@ mod tests {
         let window = cx.add_window(|_, _| Empty);
         let mut context = VisualTestContext::from_window(*window.deref(), cx);
 
+        let oom_chunks = (crate::engine::quickjs::sandbox::memory_limit_bytes() >> 20) + 64;
         let result = context.update(|window, cx| {
             let (_guard, _) = scope::enter_runtime(&runtime, window, cx, ScopePhase::Task, None);
             runtime
                 .with_js(|ctx| {
-                    ctx.eval::<(), _>(
+                    ctx.eval::<(), _>(format!(
                         "globalThis.__stranded_ran = false;\n\
-                         __spawn(async () => {\n\
+                         __spawn(async () => {{\n\
                            const kept = [];\n\
-                           for (let i = 0; i < 300; i++) kept.push(`${i}-`.padEnd(1 << 20, 'x'));\n\
-                         });\n\
-                         Promise.resolve().then(() => { globalThis.__stranded_ran = true; });",
-                    )
+                           for (let i = 0; i < {oom_chunks}; i++) kept.push(`${{i}}-`.padEnd(1 << 20, 'x'));\n\
+                         }});\n\
+                         Promise.resolve().then(() => {{ globalThis.__stranded_ran = true; }});"
+                    ))
                 })
                 .expect("queue jobs");
             drain_jobs_transactionally(&runtime, window, cx)
@@ -2557,17 +2560,18 @@ mod tests {
         let window = cx.add_window(|_, _| Empty);
         let mut context = VisualTestContext::from_window(*window.deref(), cx);
 
+        let oom_chunks = (crate::engine::quickjs::sandbox::memory_limit_bytes() >> 20) + 64;
         context.update(|window, cx| {
             let (_guard, _) = scope::enter_runtime(&runtime, window, cx, ScopePhase::Task, None);
             runtime
                 .with_js(|ctx| {
-                    ctx.eval::<(), _>(
-                        "__timer_after(10, async () => {\n\
+                    ctx.eval::<(), _>(format!(
+                        "__timer_after(10, async () => {{\n\
                            await Promise.resolve();\n\
                            const kept = [];\n\
-                           for (let i = 0; i < 300; i++) kept.push(`${i}-`.padEnd(1 << 20, 'x'));\n\
-                         });",
-                    )
+                           for (let i = 0; i < {oom_chunks}; i++) kept.push(`${{i}}-`.padEnd(1 << 20, 'x'));\n\
+                         }});"
+                    ))
                 })
                 .expect("schedule async timer");
         });

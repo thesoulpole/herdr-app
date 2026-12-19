@@ -8075,10 +8075,10 @@ export default class TestSettings extends Settings {
         if !running_alone("out_of_memory_restarts_vm") {
             return;
         }
-        let (view, cx) = open_heavy(cx, 140);
+        let (view, cx) = open_heavy(cx, 280);
         let first = view.update(cx, |this, _| std::rc::Rc::downgrade(this.runtime.as_ref().unwrap()));
         assert!(view.update(cx, |this, _| this.runtime.as_ref().unwrap().memory_share()) < super::RESTART_MODS_AT);
-        assert_eq!(edit_heavy(&view, 1, 140, cx), (1, vec![]));
+        assert_eq!(edit_heavy(&view, 1, 280, cx), (1, vec![]));
         assert!(first.upgrade().is_none(), "the exhausted VM is freed");
     }
 
@@ -8092,17 +8092,17 @@ export default class TestSettings extends Settings {
         if !running_alone("reload_recovery_cap") {
             return;
         }
-        let (view, cx) = open_heavy(cx, 140);
-        assert_eq!(edit_heavy(&view, 1, 140, cx), (1, vec![]));
+        let (view, cx) = open_heavy(cx, 280);
+        assert_eq!(edit_heavy(&view, 1, 280, cx), (1, vec![]));
         let fresh = view.update(cx, |this, _| std::rc::Rc::downgrade(this.runtime.as_ref().unwrap()));
-        let (loaded, errors) = edit_heavy(&view, 2, 140, cx);
+        let (loaded, errors) = edit_heavy(&view, 2, 280, cx);
         assert_eq!(loaded, 1, "a failed reload keeps the previous view");
         assert_eq!(errors.len(), 1, "the capped reload error is reported");
         view.update(cx, |this, _| {
             assert!(std::rc::Rc::ptr_eq(&fresh.upgrade().unwrap(), this.runtime.as_ref().unwrap()));
             this.load_recovery = Some(std::time::Instant::now() - std::time::Duration::from_secs(61));
         });
-        assert_eq!(edit_heavy(&view, 3, 140, cx), (1, vec![]));
+        assert_eq!(edit_heavy(&view, 3, 280, cx), (1, vec![]));
         assert!(fresh.upgrade().is_none(), "a later edit can recover again");
     }
 
@@ -8116,7 +8116,7 @@ export default class TestSettings extends Settings {
         if !running_alone("unchanged_mod_events") {
             return;
         }
-        let (view, cx) = open_heavy(cx, 200);
+        let (view, cx) = open_heavy(cx, 400);
         let first = view.update(cx, |this, _| std::rc::Rc::downgrade(this.runtime.as_ref().unwrap()));
         std::fs::write(crate::mods::app_dir().join("mods/heavy/gpui-kit.d.ts"), "generated").unwrap();
         cx.update(|window, cx| view.update(cx, |this, cx| {
@@ -8127,9 +8127,9 @@ export default class TestSettings extends Settings {
             assert!(std::rc::Rc::ptr_eq(&first.upgrade().unwrap(), this.runtime.as_ref().unwrap()));
             assert!(this.copies.values().all(|c| c.error.is_none()));
         });
-        assert_eq!(edit_heavy(&view, 1, 200, cx), (1, vec![]));
+        assert_eq!(edit_heavy(&view, 1, 400, cx), (1, vec![]));
         assert!(first.upgrade().is_none(), "a real edit refreshes the healthy full VM");
-        assert_eq!(edit_heavy(&view, 2, 200, cx), (1, vec![]), "healthy proactive refreshes are not capped");
+        assert_eq!(edit_heavy(&view, 2, 400, cx), (1, vec![]), "healthy proactive refreshes are not capped");
     }
 
     #[test]
@@ -8142,7 +8142,7 @@ export default class TestSettings extends Settings {
         if !running_alone("mounts_restart_full_vm") {
             return;
         }
-        let (view, cx) = open_heavy(cx, 140);
+        let (view, cx) = open_heavy(cx, 280);
         let first = view.update(cx, |this, _| {
             std::rc::Rc::downgrade(this.runtime.as_ref().unwrap())
         });
@@ -8155,7 +8155,7 @@ export default class TestSettings extends Settings {
                 this.sync(window, cx);
             })
         });
-        assert_eq!(edit_heavy(&view, 1, 140, cx), (0, vec![]));
+        assert_eq!(edit_heavy(&view, 1, 280, cx), (0, vec![]));
         let share = view.update(cx, |this, _| this.runtime.as_ref().unwrap().memory_share());
         eprintln!("heap share before mount: {share}");
         assert!(share < super::RESTART_MODS_AT);
@@ -8197,7 +8197,7 @@ export default class TestSettings extends Settings {
     #[gpui::test]
     fn opaque_load_recovery(cx: &mut gpui::TestAppContext) {
         if running_alone("opaque_load_recovery") {
-            check_failed_load_recovery(cx, 200, "throw null;");
+            check_failed_load_recovery(cx, 400, "throw null;");
         }
     }
 
@@ -8209,7 +8209,7 @@ export default class TestSettings extends Settings {
     #[gpui::test]
     fn oversized_load_recovery(cx: &mut gpui::TestAppContext) {
         if running_alone("oversized_load_recovery") {
-            check_failed_load_recovery(cx, 1, &heavy_mod(0, 300));
+            check_failed_load_recovery(cx, 1, &heavy_mod(0, 600));
         }
     }
 
@@ -8262,7 +8262,7 @@ export default class TestSettings extends Settings {
                 .filter_map(|c| c.error.as_ref())
                 .collect();
             assert_eq!(errors.len(), 1, "the broken mod's error is still reported");
-            if held_mib == 200 {
+            if held_mib == 400 {
                 assert!(this.runtime.as_ref().unwrap().memory_share() >= super::RESTART_MODS_AT);
                 assert!(!errors[0].contains("out of memory"), "{errors:?}");
             }
@@ -8302,7 +8302,7 @@ export default class TestSettings extends Settings {
                 ]
             }).to_string()).unwrap();
         }
-        let (view, cx) = open_heavy(cx, 200);
+        let (view, cx) = open_heavy(cx, 400);
         let first = view.update(cx, |this, _| std::rc::Rc::downgrade(this.runtime.as_ref().unwrap()));
         cx.update(|window, cx| view.update(cx, |this, cx| {
             this.sync_folders(window, cx);
@@ -8324,7 +8324,7 @@ export default class TestSettings extends Settings {
             }));
             cx.run_until_parked();
             if layout == "bad-b" && !expired {
-                let (_, errors) = edit_heavy(&view, 1, 200, cx);
+                let (_, errors) = edit_heavy(&view, 1, 400, cx);
                 assert_eq!(errors.len(), 2, "a real edit reports its reload error during the cooldown");
                 let (_, errors) = edit_heavy(&view, 2, 1, cx);
                 assert_eq!(errors.len(), 1, "a small repair can still reload in the current VM");
@@ -8359,14 +8359,14 @@ export default class TestSettings extends Settings {
         if !running_alone("post_reload_high_memory_restarts_vm") {
             return;
         }
-        // ~47% before reload (< RESTART_MODS_AT); editing to 100 MiB pushes the
+        // ~47% before reload (< RESTART_MODS_AT); editing to 200 MiB pushes the
         // VM to ~86% (>= RESTART_MODS_AT) without failing the reload itself.
-        let (view, cx) = open_heavy(cx, 120);
+        let (view, cx) = open_heavy(cx, 240);
         let first = view.update(cx, |this, _| std::rc::Rc::downgrade(this.runtime.as_ref().unwrap()));
         let before = view.update(cx, |this, _| this.runtime.as_ref().unwrap().memory_share());
         assert!(before < super::RESTART_MODS_AT, "before reload must be below threshold: {before}");
 
-        assert_eq!(edit_heavy(&view, 1, 100, cx), (1, vec![]));
+        assert_eq!(edit_heavy(&view, 1, 200, cx), (1, vec![]));
         assert!(first.upgrade().is_none(), "post-reload high memory must replace the old VM");
         let after = view.update(cx, |this, _| this.runtime.as_ref().unwrap().memory_share());
         assert!(after < super::RESTART_MODS_AT, "fresh VM should hold only the new version: {after}");
@@ -8387,7 +8387,7 @@ export default class TestSettings extends Settings {
               init(_props, cx) {
                 cx.timer.after(10, () => {
                   const kept = [];
-                  for (let i = 0; i < 300; i++) {
+                  for (let i = 0; i < 576; i++) {
                     kept.push(`${i}-`.padEnd(1 << 20, "x"));
                   }
                 });
@@ -8491,7 +8491,7 @@ export default class TestSettings extends Settings {
               init(_props, cx) {
                 cx.timer.after(10, () => {
                   const kept = [];
-                  for (let i = 0; i < 300; i++) {
+                  for (let i = 0; i < 576; i++) {
                     kept.push(`${i}-`.padEnd(1 << 20, "x"));
                   }
                 });

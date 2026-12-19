@@ -405,7 +405,7 @@ pub(super) fn install_process(ctx: &Ctx<'_>) -> JsResult<()> {
 /// header for the exact lines.
 #[allow(dead_code)]
 pub fn memory_limit_bytes() -> usize {
-    256 * 1024 * 1024
+    512 * 1024 * 1024
 }
 
 /// The interpreter stack ceiling.
